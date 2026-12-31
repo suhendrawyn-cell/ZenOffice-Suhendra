@@ -158,6 +158,68 @@ export function EditorPage(props: Props) {
     return () => window.clearInterval(id)
   }, [])
 
+  // ZEN-CLIP-1: share selected images between independent document-tab iframes.
+  useEffect(() => {
+    const poll = window.setInterval(() => {
+      const frame = mountRef.current?.querySelector('iframe') as HTMLIFrameElement | null
+      let frameDoc: Document | null = null
+      try { frameDoc = frame?.contentDocument ?? null } catch {}
+      if (!frame || !frameDoc || (frameDoc as any).__zenImageClipboardBridge) return
+      ;(frameDoc as any).__zenImageClipboardBridge = true
+
+      const getLogicDocument = () => {
+        try {
+          const cw = frame.contentWindow as any
+          const api = cw?.Asc?.editor || cw?.editor
+          return api?.WordControl?.m_oLogicDocument ?? null
+        } catch { return null }
+      }
+
+      const captureImage = () => {
+        try {
+          const data = getLogicDocument()?.GetImageDataFromSelection?.()
+          const shared = window as any
+          if (data && typeof data.src === 'string' && data.src) {
+            shared.__zenOfficeImageClipboard = {
+              sourceId: propsRef.current.id,
+              imageData: { src: data.src, width: data.width, height: data.height }
+            }
+          } else {
+            shared.__zenOfficeImageClipboard = null
+          }
+        } catch {
+          ;(window as any).__zenOfficeImageClipboard = null
+        }
+      }
+
+      const pasteImage = (event: ClipboardEvent) => {
+        const shared = (window as any).__zenOfficeImageClipboard
+        if (!shared?.imageData?.src || shared.sourceId === propsRef.current.id) return
+        const logicDocument = getLogicDocument()
+        if (typeof logicDocument?.PutImageToSelection !== 'function') return
+        try {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          const data = shared.imageData
+          logicDocument.PutImageToSelection(data.src, data.width, data.height)
+        } catch {}
+      }
+
+      frameDoc.addEventListener('copy', captureImage, true)
+      frameDoc.addEventListener('cut', captureImage, true)
+      frameDoc.addEventListener('paste', pasteImage, true)
+    }, 1000)
+
+    const clearSharedClipboard = () => {
+      ;(window as any).__zenOfficeImageClipboard = null
+    }
+    window.addEventListener('blur', clearSharedClipboard)
+    return () => {
+      window.clearInterval(poll)
+      window.removeEventListener('blur', clearSharedClipboard)
+    }
+  }, [])
+
   function recOnState(m: boolean) {
     recMod.current = m
     if (m) {
