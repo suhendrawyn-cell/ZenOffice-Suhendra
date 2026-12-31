@@ -44,7 +44,11 @@ public class FileSavePlugin extends Plugin {
     require(c); if (!allowed()) return;
     try { File d=safe(c.getString("path","")); File[] fs=d.listFiles(); JSObject o=new JSObject(); com.getcapacitor.JSArray a=new com.getcapacitor.JSArray(); if(fs!=null){Arrays.sort(fs,(x,y)->x.getName().compareToIgnoreCase(y.getName())); for(File f:fs)a.put(entry(f));} o.put("entries",a); c.resolve(o); } catch(Exception e){c.reject(e.getMessage());}
   }
-  @PluginMethod public void list(PluginCall c) { listDir(c); }
+  @PluginMethod public void list(PluginCall c) {
+    require(c); if (!allowed()) return;
+    try { File d=safe("Documents/ZenOffice"); if(!d.exists()) d.mkdirs(); File[] fs=d.listFiles(); JSObject o=new JSObject(); com.getcapacitor.JSArray a=new com.getcapacitor.JSArray(); if(fs!=null) for(File f:fs) if(f.isFile()) a.put(entry(f)); o.put("files",a); c.resolve(o); }
+    catch(Exception e){c.reject(e.getMessage());}
+  }
   private String b64(File f) throws Exception { ByteArrayOutputStream b=new ByteArrayOutputStream(); try(InputStream in=new FileInputStream(f)){byte[] x=new byte[65536];int n;while((n=in.read(x))>0)b.write(x,0,n);} return Base64.encodeToString(b.toByteArray(),Base64.NO_WRAP); }
   @PluginMethod public void read(PluginCall c) { readPath(c); }
   @PluginMethod public void readPath(PluginCall c) { require(c);if(!allowed())return;try{JSObject o=new JSObject();o.put("data",b64(safe(c.getString("path",c.getString("name","")))));c.resolve(o);}catch(Exception e){c.reject(e.getMessage());} }
