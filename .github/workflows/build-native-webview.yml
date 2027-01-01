@@ -1,0 +1,45 @@
+name: Build Native WebView SAF prototype
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/native-webview-saf]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'android/**'
+      - '.github/workflows/build-native-webview.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Copy web build into Android assets
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp -R html/. android/app/src/main/assets/www/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zenoffice-native-webview-saf-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
