@@ -50,7 +50,16 @@ public class FileSavePlugin extends Plugin {
     catch(Exception e){c.reject(e.getMessage());}
   }
   private String b64(File f) throws Exception { ByteArrayOutputStream b=new ByteArrayOutputStream(); try(InputStream in=new FileInputStream(f)){byte[] x=new byte[65536];int n;while((n=in.read(x))>0)b.write(x,0,n);} return Base64.encodeToString(b.toByteArray(),Base64.NO_WRAP); }
-  @PluginMethod public void read(PluginCall c) { readPath(c); }
+  @PluginMethod public void read(PluginCall c) {
+    require(c); if (!allowed()) return;
+    try {
+      String name = c.getString("name", "");
+      if (name == null || name.trim().isEmpty()) throw new Exception("Nama file kosong");
+      JSObject o = new JSObject();
+      o.put("data", b64(safe("Documents/ZenOffice/" + name)));
+      c.resolve(o);
+    } catch(Exception e) { c.reject(e.getMessage()); }
+  }
   @PluginMethod public void readPath(PluginCall c) { require(c);if(!allowed())return;try{JSObject o=new JSObject();o.put("data",b64(safe(c.getString("path",c.getString("name","")))));c.resolve(o);}catch(Exception e){c.reject(e.getMessage());} }
   private void write(File f,String data,boolean overwrite) throws Exception { File p=f.getParentFile();if(p!=null)p.mkdirs();if(f.exists()&&!overwrite)throw new Exception("File already exists");byte[] b=Base64.decode(data,Base64.DEFAULT);try(FileOutputStream out=new FileOutputStream(f)){out.write(b);} }
   @PluginMethod public void save(PluginCall c) { require(c);if(!allowed())return;try{String n=c.getString("name","");File f=safe("Documents/ZenOffice/"+n);write(f,c.getString("data",""),c.getBoolean("overwrite",false));JSObject o=new JSObject();o.put("name",f.getName());o.put("path","Documents/ZenOffice/"+f.getName());c.resolve(o);}catch(Exception e){c.reject(e.getMessage());} }
